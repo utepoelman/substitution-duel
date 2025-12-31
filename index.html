@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Substitution Duel: Pro Edition</title>
+    <style>
+        :root {
+            --p1-color: #3498db; --p1-bg: #d6eaf8;
+            --p2-color: #e74c3c; --p2-bg: #fadbd8;
+            --bg-color: #f4f6f7;
+            --text-color: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* --- Setup Screen --- */
+        #setup-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(244, 246, 247, 0.98);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .setup-box {
+            background: white; padding: 30px; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); 
+            width: 100%; max-width: 500px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
+        }
+
+        .setup-form {
+            flex-shrink: 0;
+            margin-bottom: 20px;
+        }
+
+        /* Scrollable Rules/Terms Area */
+        .info-scroll-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+            margin-top: 10px;
+            font-size: 0.85em;
+            color: #555;
+            padding-right: 10px;
+        }
+
+        .info-scroll-area::-webkit-scrollbar { width: 8px; }
+        .info-scroll-area::-webkit-scrollbar-track { background: #f1f1f1; }
+        .info-scroll-area::-webkit-scrollbar-thumb { background: #bdc3c7; border-radius: 4px; }
+        .info-scroll-area::-webkit-scrollbar-thumb:hover { background: #95a5a6; }
+
+        .info-section h3 { margin-top: 15px; margin-bottom: 8px; color: #2c3e50; border-bottom: 1px solid #eee; padding-bottom: 5px; }
+        .info-section h4 { margin-top: 10px; margin-bottom: 5px; color: #34495e; font-size: 0.95em; }
+        .info-section p, .info-section li { margin-bottom: 8px; line-height: 1.4; }
+        .info-section ul { padding-left: 20px; margin-top: 5px; }
+
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em;}
+        .input-group input, .input-group select { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+
+        /* --- Score Board --- */
+        .scoreboard {
+            display: flex; justify-content: space-between; width: 100%; max-width: 900px;
+            margin-bottom: 20px; background: white; padding: 15px; border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+        }
+        .player-score {
+            text-align: center; padding: 10px 20px; border-radius: 8px; width: 40%;
+            transition: all 0.3s ease;
+        }
+        .p1-score { border: 3px solid var(--p1-color); color: var(--p1-color); }
+        .p2-score { border: 3px solid var(--p2-color); color: var(--p2-color); }
+        .active-turn.p1-score { background-color: var(--p1-bg); transform: scale(1.05); }
+        .active-turn.p2-score { background-color: var(--p2-bg); transform: scale(1.05); }
+        .score-val { font-size: 2em; font-weight: bold; }
+
+        /* --- Game Layout --- */
+        .game-container {
+            display: flex; flex-direction: column; gap: 20px; align-items: center;
+            width: 100%; max-width: 1100px;
+        }
+        @media (min-width: 900px) {
+            .game-container { flex-direction: row; align-items: flex-start; justify-content: center; }
+        }
+
+        /* --- Controls --- */
+        .controls {
+            background: white; padding: 20px; border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 250px;
+            text-align: center; display: flex; flex-direction: column; gap: 15px; flex-shrink: 0;
+        }
+        .dice-display { display: flex; justify-content: center; gap: 15px; margin: 10px 0; }
+        .die {
+            width: 60px; height: 60px; background: #ecf0f1; border: 2px solid #95a5a6;
+            border-radius: 8px; display: flex; justify-content: center; align-items: center;
+            font-size: 1.8em; font-weight: bold;
+        }
+        .current-vars {
+            font-family: 'Times New Roman', serif; font-size: 1.4em;
+            background: #f9f9f9; padding: 10px; border-radius: 8px; border: 1px solid #ddd;
+            visibility: hidden; 
+        }
+
+        button.main-btn {
+            color: white; border: none; padding: 15px; border-radius: 6px;
+            font-size: 1.1em; font-weight: bold; cursor: pointer; transition: all 0.2s; width: 100%;
+        }
+        #roll-btn { background-color: #2c3e50; }
+        #roll-btn:hover { background-color: #34495e; }
+        #roll-btn:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+
+        /* --- Grid --- */
+        .grid {
+            display: grid;
+            gap: 12px;
+            background: #bdc3c7; padding: 12px; border-radius: 12px;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            width: 100%;
+            max-width: 700px; 
+        }
+
+        .cell {
+            height: 80px; background: white;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            cursor: pointer; border-radius: 6px; transition: all 0.2s;
+            position: relative; border: 3px solid transparent; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .cell-content-wrapper {
+            font-family: 'Times New Roman', Times, serif; font-size: 1.5em;
+            white-space: nowrap; line-height: 1; pointer-events: none;
+        }
+        .cell:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .cell.claimed-p1 { background-color: var(--p1-color); color: white; border-color: #2980b9; pointer-events: none; }
+        .cell.claimed-p2 { background-color: var(--p2-color); color: white; border-color: #c0392b; pointer-events: none; }
+        .cell.disabled { pointer-events: none; opacity: 0.6; }
+        
+        .cell-value {
+            font-family: 'Segoe UI', sans-serif; font-size: 0.7em; font-weight: bold;
+            margin-top: 5px; background: rgba(0,0,0,0.2); padding: 2px 8px; border-radius: 4px;
+        }
+
+        /* --- Modal --- */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal {
+            background: white; padding: 30px; border-radius: 12px; text-align: center;
+            max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <div class="setup-box">
+            <h2 style="margin-top:0;">Substitution Duel</h2>
+            
+            <div class="setup-form">
+                <div class="input-group">
+                    <label>Game Mode</label>
+                    <select id="game-mode" onchange="toggleAiOptions()">
+                        <option value="pvp">Human vs Human</option>
+                        <option value="pvc">Human vs Computer</option>
+                    </select>
+                </div>
+
+                <div class="input-group" id="ai-level-group" style="display:none;">
+                    <label>Computer Difficulty</label>
+                    <select id="ai-level">
+                        <option value="1">Level 1: Random (Easy)</option>
+                        <option value="2">Level 2: Competent (Medium)</option>
+                        <option value="3">Level 3: Optimized (Hard)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label>Player 1 Name</label>
+                    <input type="text" id="p1-name-input" value="Player 1">
+                </div>
+
+                <div class="input-group">
+                    <label>Player 2 Name</label>
+                    <input type="text" id="p2-name-input" value="Player 2">
+                </div>
+
+                <button class="main-btn" style="background:#27ae60;" onclick="startGame()">Start Game</button>
+            </div>
+
+            <div class="info-scroll-area">
+                <div class="info-section">
+                    <h3>How to Play</h3>
+                    <ul>
+                        <li><strong>Roll:</strong> Press "Roll Dice" to generate values for <i style="font-family:'Times New Roman'">x</i> and <i style="font-family:'Times New Roman'">y</i>.</li>
+                        <li><strong>Choose:</strong> Find a card on the grid. The expression on the card (e.g., <i style="font-family:'Times New Roman'">2x + y</i>) will be calculated using your rolled numbers.</li>
+                        <li><strong>Score:</strong> The result becomes your score. The card turns your color.</li>
+                        <li><strong>Win:</strong> When all 20 cards are taken, the player with the highest total score wins.</li>
+                    </ul>
+                </div>
+
+                <div class="info-section">
+                    <h3>Game Terms of Use</h3>
+                    
+                    <h4>Ownership and Copyright</h4>
+                    <p>This game, including all code, assets, artwork, and sound, is the intellectual property of <strong>Ute Poelman</strong>. All rights are reserved.</p>
+                    
+                    <h4>License to Use</h4>
+                    <p>Subject to these terms, the author grants you a personal, non-exclusive, non-transferable license to access and play the game for your own private, non-commercial entertainment.</p>
+                    <p><strong>Educational use is explicitly permitted:</strong> Teachers, schools, and educational institutions may use this game in classroom settings and share it with students for teaching purposes at no cost.</p>
+                    
+                    <h4>Restrictions</h4>
+                    <p>You are strictly prohibited from:</p>
+                    <ul>
+                        <li>Modifying the source code, assets, or logic of this game.</li>
+                        <li>Redistributing or "mirroring" the game files on other websites without express written permission.</li>
+                        <li>Selling or commercialising the game or any derivative works based upon it.</li>
+                        <li>Removing any copyright notices or branding from the source code or game interface.</li>
+                    </ul>
+
+                    <h4>Disclaimer</h4>
+                    <p>The game is provided "as is," without warranty of any kind. The author is not liable for any damages arising from the use of this software.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h1>Substitution Duel</h1>
+
+    <div class="scoreboard">
+        <div id="p1-area" class="player-score p1-score">
+            <div id="p1-name">Player 1</div>
+            <div id="score-p1" class="score-val">0</div>
+        </div>
+        <div id="p2-area" class="player-score p2-score">
+            <div id="p2-name">Player 2</div>
+            <div id="score-p2" class="score-val">0</div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <div class="controls">
+            <div id="status-text" style="font-weight:bold; color:#7f8c8d; min-height:1.2em;">Wait for Roll...</div>
+            
+            <button id="roll-btn" class="main-btn" onclick="handleTurnStart()">Roll Dice</button>
+
+            <div class="dice-display">
+                <div id="die1" class="die">-</div>
+                <div id="die2" class="die">-</div>
+            </div>
+
+            <div id="vars-container" class="current-vars">
+                <i style="font-style:italic">x</i> = <span id="val-x">-</span>, 
+                <i style="font-style:italic">y</i> = <span id="val-y">-</span>
+            </div>
+        </div>
+
+        <div class="grid" id="grid">
+            </div>
+    </div>
+
+    <div id="end-modal" class="modal-overlay">
+        <div class="modal">
+            <h2 id="winner-title">Player 1 Wins!</h2>
+            <p id="winner-msg">Final Score: 150 - 120</p>
+            <button class="main-btn" style="background:#3498db; margin-top:10px;" onclick="location.reload()">Play Again</button>
+        </div>
+    </div>
+
+<script>
+    // --- Configuration ---
+    const TOTAL_CARDS = 20;
+    
+    // Low Value (Linear)
+    const POOL_LOW = [
+        "x + y", "x − y", "y − x", "2x + y", "2y + x", 
+        "3x − y", "3y − x", "x + 2y", "2x − y", "y + 3x"
+    ];
+    
+    // High Value (Quadratic/Multiplication)
+    const POOL_HIGH = [
+        "xy", "2xy", "x²", "y²", "x² + y", 
+        "y² + x", "x² − y", "y² − x", "x(y + 1)", "y(x + 1)"
+    ];
+
+    // --- State ---
+    let players = { 1: "P1", 2: "P2" };
+    let isVsComputer = false;
+    let computerLevel = 1;
+    let currentPlayer = 1;
+    let scores = { 1: 0, 2: 0 };
+    let dice = [0, 0]; // x, y
+    let board = []; 
+    let gameState = 'SETUP';
+
+    // --- Setup Functions ---
+    function toggleAiOptions() {
+        const mode = document.getElementById('game-mode').value;
+        const aiGroup = document.getElementById('ai-level-group');
+        const p2Input = document.getElementById('p2-name-input');
+        
+        if (mode === 'pvc') {
+            aiGroup.style.display = 'block';
+            p2Input.value = "Computer";
+            p2Input.disabled = true;
+        } else {
+            aiGroup.style.display = 'none';
+            p2Input.value = "Player 2";
+            p2Input.disabled = false;
+        }
+    }
+
+    function startGame() {
+        players[1] = document.getElementById('p1-name-input').value || "Player 1";
+        players[2] = document.getElementById('p2-name-input').value || "Player 2";
+        document.getElementById('p1-name').innerText = players[1];
+        document.getElementById('p2-name').innerText = players[2];
+        
+        const mode = document.getElementById('game-mode').value;
+        isVsComputer = (mode === 'pvc');
+        if (isVsComputer) {
+            computerLevel = parseInt(document.getElementById('ai-level').value);
+            currentPlayer = 1;
+        } else {
+            currentPlayer = Math.random() < 0.5 ? 1 : 2;
+        }
+
+        generateBoard();
+
+        document.getElementById('setup-screen').style.display = 'none';
+        updateTurnUI();
+        gameState = 'ROLL';
+    }
+
+    function generateBoard() {
+        const gridEl = document.getElementById('grid');
+        gridEl.innerHTML = '';
+        board = [];
+
+        const low = [...POOL_LOW].sort(() => 0.5 - Math.random()).slice(0, 10);
+        const high = [...POOL_HIGH].sort(() => 0.5 - Math.random()).slice(0, 10);
+        const deck = [...low, ...high].sort(() => 0.5 - Math.random()); 
+
+        for (let i = 0; i < TOTAL_CARDS; i++) {
+            let expr = deck[i];
+            board.push({ expression: expr, owner: 0 });
+            
+            let cell = document.createElement('div');
+            cell.className = 'cell disabled';
+            cell.id = `cell-${i}`;
+            
+            let fmt = expr.replace(/([xy])/g, '<i style="font-style:italic">$1</i>');
+            cell.innerHTML = `<div class="cell-content-wrapper">${fmt}</div>`;
+            
+            cell.onclick = () => handleCellClick(i);
+            gridEl.appendChild(cell);
+        }
+    }
+
+    // --- Game Logic ---
+
+    function handleTurnStart() {
+        if (gameState !== 'ROLL') return;
+
+        document.getElementById('roll-btn').disabled = true;
+        document.getElementById('vars-container').style.visibility = 'hidden';
+
+        let rolls = 0;
+        // Animation slowed: 100ms * 10 = 1000ms (1 second) duration
+        let interval = setInterval(() => {
+            document.getElementById('die1').innerText = Math.ceil(Math.random()*6);
+            document.getElementById('die2').innerText = Math.ceil(Math.random()*6);
+            rolls++;
+            if (rolls > 10) {
+                clearInterval(interval);
+                finalizeRoll();
+            }
+        }, 100);
+    }
+
+    function finalizeRoll() {
+        dice[0] = Math.ceil(Math.random() * 6); // X
+        dice[1] = Math.ceil(Math.random() * 6); // Y
+        
+        document.getElementById('die1').innerText = dice[0];
+        document.getElementById('die2').innerText = dice[1];
+        document.getElementById('val-x').innerText = dice[0];
+        document.getElementById('val-y').innerText = dice[1];
+
+        // Reveal vars only after roll finishes
+        document.getElementById('vars-container').style.visibility = 'visible';
+
+        if (isVsComputer && currentPlayer === 2) {
+            gameState = 'AI_THINKING';
+            document.getElementById('status-text').innerText = "Computer is thinking...";
+            // 1 second thinking time
+            setTimeout(executeAiMove, 1000); 
+        } else {
+            gameState = 'SELECT';
+            document.getElementById('status-text').innerText = "Select a card!";
+            toggleGridClickable(true);
+        }
+    }
+
+    function handleCellClick(index) {
+        if (gameState !== 'SELECT') return;
+        if (board[index].owner !== 0) return;
+        claimCell(index);
+    }
+
+    function executeAiMove() {
+        let available = [];
+        board.forEach((cell, idx) => {
+            if (cell.owner === 0) available.push(idx);
+        });
+
+        if (available.length === 0) return;
+
+        let moves = available.map(idx => {
+            return {
+                index: idx,
+                score: evaluateExpression(board[idx].expression, dice[0], dice[1])
+            };
+        });
+
+        moves.sort((a, b) => b.score - a.score);
+
+        let choice = available[0]; // Default fallback
+
+        if (computerLevel === 1) {
+            choice = available[Math.floor(Math.random() * available.length)];
+        } 
+        else if (computerLevel === 2) {
+            let topN = Math.min(3, moves.length);
+            let topMoves = moves.slice(0, topN);
+            choice = topMoves[Math.floor(Math.random() * topMoves.length)].index;
+        } 
+        else {
+            choice = moves[0].index;
+        }
+
+        claimCell(choice);
+    }
+
+    function claimCell(index) {
+        const x = dice[0];
+        const y = dice[1];
+        const expr = board[index].expression;
+        const val = evaluateExpression(expr, x, y);
+
+        board[index].owner = currentPlayer;
+        board[index].value = val;
+        scores[currentPlayer] += val;
+
+        const cell = document.getElementById(`cell-${index}`);
+        cell.classList.add(currentPlayer === 1 ? 'claimed-p1' : 'claimed-p2');
+        cell.classList.remove('disabled'); 
+        cell.innerHTML += `<div class='cell-value'>= ${val}</div>`;
+
+        updateScoreUI();
+        toggleGridClickable(false); 
+
+        if (board.every(c => c.owner !== 0)) {
+            setTimeout(finishGame, 500);
+        } else {
+            // If it was the computer's turn, wait 1 second so human can see what happened
+            if (isVsComputer && currentPlayer === 2) {
+                setTimeout(switchTurn, 1000);
+            } else {
+                // Human turn ends immediately (fast paced)
+                switchTurn();
+            }
+        }
+    }
+
+    function switchTurn() {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+        gameState = 'ROLL';
+        updateTurnUI();
+        
+        if (isVsComputer && currentPlayer === 2) {
+            document.getElementById('roll-btn').disabled = true;
+            setTimeout(handleTurnStart, 800);
+        } else {
+            document.getElementById('roll-btn').disabled = false;
+        }
+    }
+
+    function updateTurnUI() {
+        document.getElementById('p1-area').classList.remove('active-turn');
+        document.getElementById('p2-area').classList.remove('active-turn');
+        
+        if (currentPlayer === 1) {
+            document.getElementById('p1-area').classList.add('active-turn');
+            document.getElementById('status-text').innerText = `${players[1]}'s Turn to Roll`;
+        } else {
+            document.getElementById('p2-area').classList.add('active-turn');
+            document.getElementById('status-text').innerText = `${players[2]}'s Turn to Roll`;
+        }
+        
+        document.getElementById('vars-container').style.visibility = 'hidden';
+    }
+
+    function finishGame() {
+        gameState = 'END';
+        let winner = 0;
+        if (scores[1] > scores[2]) winner = 1;
+        else if (scores[2] > scores[1]) winner = 2;
+
+        const modal = document.getElementById('end-modal');
+        const title = document.getElementById('winner-title');
+        const msg = document.getElementById('winner-msg');
+        
+        if (winner === 0) {
+            title.innerText = "It's a Draw!";
+            title.style.color = '#7f8c8d';
+        } else {
+            title.innerText = `${players[winner]} Wins!`;
+            title.style.color = winner === 1 ? 'var(--p1-color)' : 'var(--p2-color)';
+        }
+        msg.innerText = `Final Score: ${scores[1]} - ${scores[2]}`;
+        modal.style.display = 'flex';
+    }
+
+    function evaluateExpression(expr, x, y) {
+        let parsed = expr.replace(/−/g, '-');
+        parsed = parsed.replace(/(\d)([xy])/g, '$1*$2'); 
+        parsed = parsed.replace(/([xy])([xy])/g, '$1*$2'); 
+        parsed = parsed.replace(/(\d)\(/g, '$1*('); 
+        parsed = parsed.replace(/([xy])\(/g, '$1*('); 
+
+        parsed = parsed
+            .replace(/x/g, x)
+            .replace(/y/g, y)
+            .replace(/²/g, '**2');
+            
+        try { return eval(parsed); } catch (e) { console.error(e); return 0; }
+    }
+
+    function toggleGridClickable(clickable) {
+        const grid = document.getElementById('grid');
+        Array.from(grid.children).forEach((c, idx) => {
+            if (board[idx].owner === 0) {
+                if (clickable) c.classList.remove('disabled');
+                else c.classList.add('disabled');
+            }
+        });
+    }
+
+    function updateScoreUI() {
+        document.getElementById('score-p1').innerText = scores[1];
+        document.getElementById('score-p2').innerText = scores[2];
+    }
+
+</script>
+</body>
+</html>
